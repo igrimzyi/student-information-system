@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
+/* CSUSB palette, sampled from the logos in public/brand/ */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f4f6f9;
+  --foreground: #1d1d1b;
 }
 
 @theme inline {
@@ -10,6 +11,23 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  /* Coyote blue: 600 is the mascot's blue, 500 is the CSUSB wordmark's blue */
+  --color-brand-50: #e8f2fa;
+  --color-brand-100: #cce2f3;
+  --color-brand-200: #99c4e6;
+  --color-brand-300: #5fa3d6;
+  --color-brand-400: #2a8bcd;
+  --color-brand-500: #0079c2;
+  --color-brand-600: #0066b0;
+  --color-brand-700: #00548f;
+  --color-brand-800: #00406d;
+  --color-brand-900: #002b4a;
+  /* Coyote black from the logo outlines */
+  --color-ink: #1d1d1b;
+  --color-ink-soft: #3a3a37;
 }
 
 body {
@@ -21,31 +39,40 @@ body {
   .card {
     @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
   }
+  .card-accent {
+    @apply border-t-4 border-t-brand-600;
+  }
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50;
+    @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-ink hover:border-brand-300 hover:bg-brand-50;
   }
   .btn-danger {
     @apply inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1 block text-sm font-medium text-ink-soft;
   }
   .table {
     @apply w-full text-left text-sm;
   }
   .table th {
-    @apply border-b border-slate-200 px-3 py-2 font-medium text-slate-500;
+    @apply border-b-2 border-brand-600 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink;
   }
   .table td {
     @apply border-b border-slate-100 px-3 py-2;
   }
+  .table tbody tr:hover {
+    @apply bg-brand-50/60;
+  }
   .link {
-    @apply font-medium text-indigo-600 hover:underline;
+    @apply font-medium text-brand-600 hover:text-brand-700 hover:underline;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-ink;
   }
 }

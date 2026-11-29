@@ -30,7 +30,8 @@ try {
   await conn.query(`USE \`${DB_NAME}\``);
 
   if (seed) {
-    await conn.query("DROP TABLE IF EXISTS enrollments, courses, students");
+    await conn.query("DROP VIEW IF EXISTS class_roster, student_schedule");
+    await conn.query("DROP TABLE IF EXISTS enrollments, classes, courses, students, teachers");
   }
 
   await conn.query(await readFile(new URL("../db/schema.sql", import.meta.url), "utf8"));
@@ -39,7 +40,8 @@ try {
   if (seed) {
     await conn.query(await readFile(new URL("../db/seed.sql", import.meta.url), "utf8"));
     const [[counts]] = await conn.query(
-      "SELECT (SELECT COUNT(*) FROM students) AS students, (SELECT COUNT(*) FROM courses) AS courses, (SELECT COUNT(*) FROM enrollments) AS enrollments",
+      `SELECT (SELECT COUNT(*) FROM teachers) AS teachers, (SELECT COUNT(*) FROM students) AS students,
+              (SELECT COUNT(*) FROM classes) AS classes, (SELECT COUNT(*) FROM enrollments) AS enrollments`,
     );
     console.log("Sample data loaded:", counts);
   }
