@@ -9,7 +9,10 @@
     "lint": "eslint",
     "db:setup": "node --env-file=.env.local scripts/db-setup.mjs",
     "db:seed": "node --env-file=.env.local scripts/db-setup.mjs --seed",
-    "typecheck": "tsc --noEmit"
+    "db:seed-demo": "node --env-file=.env.local scripts/db-setup.mjs --seed --demo",
+    "db:fresh": "node --env-file=.env.local scripts/db-setup.mjs --fresh",
+    "typecheck": "tsc --noEmit",
+    "db:accounts": "node --env-file=.env.local scripts/load-accounts.mjs"
   },
   "dependencies": {
     "mysql2": "^3.24.6",

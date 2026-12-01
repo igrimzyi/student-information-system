@@ -1,4 +1,5 @@
 -- Fictional sample data for demos. Do not load real student records here.
+-- Class codes and titles are real CSE courses from the CSUSB Computer Science BS catalog; people are made up.
 --
 -- Demo logins (all use the password: coyote2026)
 --   Teachers: t.rivera@example.edu, j.okafor@example.edu
@@ -22,31 +23,31 @@ INSERT INTO students (student_number, first_name, last_name, email, password_has
 
 INSERT INTO classes (teacher_id, code, title, term, room)
 SELECT t.id, c.code, c.title, c.term, c.room
-FROM (SELECT 't.rivera@example.edu' AS email, 'CSE 4500' AS code, 'Web Application Development' AS title, '2026-FA' AS term, 'JB 359' AS room
-      UNION ALL SELECT 't.rivera@example.edu', 'CSE 3300', 'Database Systems',         '2026-FA', 'JB 102'
-      UNION ALL SELECT 'j.okafor@example.edu', 'MATH 2620', 'Discrete Mathematics',    '2026-FA', 'JB 264'
-      UNION ALL SELECT 'j.okafor@example.edu', 'ENG 1050',  'First-Year Composition',  '2026-FA', 'UH 041') c
+FROM (SELECT 't.rivera@example.edu' AS email, 'CSE 4550' AS code, 'Software Engineering' AS title, '2026-FA' AS term, 'JB 359' AS room
+      UNION ALL SELECT 't.rivera@example.edu', 'CSE 5720', 'Database Systems',         '2026-FA', 'JB 102'
+      UNION ALL SELECT 'j.okafor@example.edu', 'CSE 2010', 'Computer Science I',    '2026-FA', 'JB 264'
+      UNION ALL SELECT 'j.okafor@example.edu', 'CSE 2020',  'Computer Science II',  '2026-FA', 'UH 041') c
 JOIN teachers t ON t.email = c.email;
 
 -- Roster: (student, class, grade). NULL grade = not graded yet.
 INSERT INTO enrollments (student_id, class_id, grade, grade_updated_at)
 SELECT s.id, c.id, r.grade, IF(r.grade IS NULL, NULL, CURRENT_TIMESTAMP)
-FROM (SELECT 'S1001' AS num, 'CSE 4500' AS code, 'A' AS grade
-      UNION ALL SELECT 'S1001', 'CSE 3300',  'B+'
-      UNION ALL SELECT 'S1001', 'MATH 2620', NULL
-      UNION ALL SELECT 'S1002', 'CSE 4500',  'B'
-      UNION ALL SELECT 'S1002', 'ENG 1050',  'A-'
-      UNION ALL SELECT 'S1003', 'CSE 4500',  NULL
-      UNION ALL SELECT 'S1003', 'CSE 3300',  'A'
-      UNION ALL SELECT 'S1003', 'MATH 2620', 'C+'
-      UNION ALL SELECT 'S1004', 'CSE 4500',  'B-'
-      UNION ALL SELECT 'S1004', 'ENG 1050',  NULL
-      UNION ALL SELECT 'S1005', 'CSE 3300',  NULL
-      UNION ALL SELECT 'S1005', 'MATH 2620', 'B'
-      UNION ALL SELECT 'S1006', 'CSE 4500',  'A-'
-      UNION ALL SELECT 'S1006', 'ENG 1050',  'B+'
-      UNION ALL SELECT 'S1007', 'MATH 2620', NULL
-      UNION ALL SELECT 'S1008', 'CSE 3300',  'C'
-      UNION ALL SELECT 'S1008', 'ENG 1050',  'A') r
+FROM (SELECT 'S1001' AS num, 'CSE 4550' AS code, 'A' AS grade
+      UNION ALL SELECT 'S1001', 'CSE 5720',  'B+'
+      UNION ALL SELECT 'S1001', 'CSE 2010', NULL
+      UNION ALL SELECT 'S1002', 'CSE 4550',  'B'
+      UNION ALL SELECT 'S1002', 'CSE 2020',  'A-'
+      UNION ALL SELECT 'S1003', 'CSE 4550',  NULL
+      UNION ALL SELECT 'S1003', 'CSE 5720',  'A'
+      UNION ALL SELECT 'S1003', 'CSE 2010', 'C+'
+      UNION ALL SELECT 'S1004', 'CSE 4550',  'B-'
+      UNION ALL SELECT 'S1004', 'CSE 2020',  NULL
+      UNION ALL SELECT 'S1005', 'CSE 5720',  NULL
+      UNION ALL SELECT 'S1005', 'CSE 2010', 'B'
+      UNION ALL SELECT 'S1006', 'CSE 4550',  'A-'
+      UNION ALL SELECT 'S1006', 'CSE 2020',  'B+'
+      UNION ALL SELECT 'S1007', 'CSE 2010', NULL
+      UNION ALL SELECT 'S1008', 'CSE 5720',  'C'
+      UNION ALL SELECT 'S1008', 'CSE 2020',  'A') r
 JOIN students s ON s.student_number = r.num
 JOIN classes  c ON c.code = r.code AND c.term = '2026-FA';

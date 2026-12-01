@@ -2,71 +2,94 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { DEMO_STUDENTS, GRADES, enrollStudent, ownClass, saveGrade, type Enrollment } from "@/lib/teacher-model";
-import { updateTeacherPreview, useTeacherPreview } from "@/lib/teacher-preview-store";
-import { TeacherBanner, TeacherLoading, TeacherMessage } from "./teacher-shared";
+import { api, ApiError, useApiData, useCurrentUser } from "@/lib/client-api";
+import { GRADES, type ClassDetail, type RosterEntry } from "@/lib/teacher-model";
+import { TeacherBanner, TeacherLoadError, TeacherLoading, TeacherMessage } from "./teacher-shared";
 
-function GradeEditor({ enrollment, studentName, onSaved }: { enrollment: Enrollment; studentName: string; onSaved: (message: string) => void }) {
-  const [value, setValue] = useState<string>(enrollment.grade ?? "");
+type SavedGrade = Pick<RosterEntry, "enrollment_id" | "grade" | "grade_updated_at">;
+
+function GradeEditor({ entry, studentName, onSaved }: { entry: RosterEntry; studentName: string; onSaved: (saved: SavedGrade, message: string) => void }) {
+  const [value, setValue] = useState<string>(entry.grade ?? "");
   const [error, setError] = useState("");
-  const changed = value !== (enrollment.grade ?? "");
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError("");
+  const [pending, setPending] = useState(false);
+  const changed = value !== (entry.grade ?? "");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setError(""); setPending(true);
     try {
-      updateTeacherPreview(data => saveGrade(data, enrollment.id, value, new Date().toISOString()));
-      onSaved(`${studentName}: ${value || "Not graded"} saved in this preview.`);
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not save the grade."); }
+      const saved = await api<SavedGrade>(`/api/enrollments/${entry.enrollment_id}`, { method: "PATCH", body: { grade: value || null } });
+      onSaved(saved, `${studentName}: ${saved.grade ?? "Not graded"} saved.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save the grade.");
+    }
+    setPending(false);
   }
+
   return <form onSubmit={submit} className="teacher-grade-form">
     <div className="teacher-grade-controls">
-      <label className="teacher-sr-only" htmlFor={`grade-${enrollment.id}`}>Grade for {studentName}</label>
-      <select className="input" id={`grade-${enrollment.id}`} value={value} onChange={e => { setValue(e.target.value); setError(""); }}>
+      <label className="teacher-sr-only" htmlFor={`grade-${entry.enrollment_id}`}>Grade for {studentName}</label>
+      <select className="input" id={`grade-${entry.enrollment_id}`} value={value} onChange={e => { setValue(e.target.value); setError(""); }}>
         <option value="">Not graded</option>{GRADES.map(g => <option key={g} value={g}>{g}</option>)}
       </select>
-      <button className="btn" type="submit" disabled={!changed} aria-label={`Save grade for ${studentName}`}>Save</button>
+      <button className="btn" type="submit" disabled={!changed || pending} aria-busy={pending} aria-label={`Save grade for ${studentName}`}>{pending ? "Saving…" : "Save"}</button>
     </div>
-    {changed && <span className="teacher-unsaved">Unsaved change</span>}
+    {changed && !pending && <span className="teacher-unsaved">Unsaved change</span>}
     {error && <p className="teacher-field-error" role="alert">{error}</p>}
   </form>;
 }
 
-export default function TeacherClass({ classId }: { classId: number }) {
-  const snapshot = useTeacherPreview();
+function ClassView({ classId, teacherName }: { classId: number; teacherName: string }) {
+  const { data: loaded, error: loadError, reload } = useApiData<ClassDetail>(classId > 0 ? `/api/courses/${classId}` : null);
+  // Grades saved on this page, applied over the loaded roster until the next reload.
+  const [savedGrades, setSavedGrades] = useState<Record<number, SavedGrade>>({});
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [studentId, setStudentId] = useState("");
+  const [addPending, setAddPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
-  if (!snapshot) return <TeacherLoading />;
-  const { data, warning } = snapshot;
-  const course = ownClass(data, classId);
-  if (!course) return <div className="teacher-workspace"><TeacherBanner warning={warning} /><div className="card teacher-empty">
-    <h1>Class not found</h1><p>This class is not available in the current teacher preview.</p><Link className="btn-secondary" href="/teacher">Back to my classes</Link>
-  </div></div>;
 
-  const roster = data.enrollments.filter(e => e.class_id === classId);
-  const available = DEMO_STUDENTS.filter(s => !roster.some(e => e.student_id === s.id));
+  if (classId < 1 || loadError?.status === 404) return <div className="teacher-workspace"><TeacherBanner name={teacherName} /><div className="card teacher-empty">
+    <h1>Class not found</h1><p>This class doesn&apos;t exist or isn&apos;t one of yours.</p><Link className="btn-secondary" href="/teacher">Back to my classes</Link>
+  </div></div>;
+  if (loadError) return <div className="teacher-workspace"><TeacherBanner name={teacherName} /><TeacherLoadError message={loadError.message} onRetry={reload} /></div>;
+  if (!loaded) return <div className="teacher-workspace"><TeacherBanner name={teacherName} /><TeacherLoading label="Loading class…" /></div>;
+
+  const { course, available_students: available } = loaded;
+  const roster = loaded.roster.map(r => ({ ...r, ...savedGrades[r.enrollment_id] }));
   const search = query.trim().toLowerCase();
-  const rows = roster.map(enrollment => ({ enrollment, student: DEMO_STUDENTS.find(s => s.id === enrollment.student_id)! }))
-    .filter(({ student: s }) => `${s.first_name} ${s.last_name} ${s.student_number} ${s.email}`.toLowerCase().includes(search));
+  const rows = roster.filter(s => `${s.first_name} ${s.last_name} ${s.student_number} ${s.email}`.toLowerCase().includes(search));
 
   function closeAddForm() {
     setAdding(false); setStudentId(""); setError("");
     requestAnimationFrame(() => addButton.current?.focus());
   }
-  function addStudent(event: FormEvent<HTMLFormElement>) {
+  async function addStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setMessage("");
+    if (addPending) return;
     if (!studentId) { setError("Select a student to add."); return; }
+    setAddPending(true);
     try {
-      updateTeacherPreview(current => enrollStudent(current, classId, Number(studentId)));
-      const student = DEMO_STUDENTS.find(s => s.id === Number(studentId))!;
-      closeAddForm(); setQuery(""); setMessage(`${student.first_name} ${student.last_name} added to this class in the preview.`);
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not add the student."); }
+      await api("/api/enrollments", { method: "POST", body: { classId, studentId: Number(studentId) } });
+      const student = available.find(s => s.id === Number(studentId));
+      closeAddForm(); setQuery("");
+      setMessage(student ? `${student.first_name} ${student.last_name} added to this class.` : "Student added to this class.");
+      reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not add the student.");
+    }
+    setAddPending(false);
+  }
+  function gradeSaved(saved: SavedGrade, text: string) {
+    setMessage(text);
+    setSavedGrades(current => ({ ...current, [saved.enrollment_id]: saved }));
   }
 
   return <div className="teacher-workspace">
-    <TeacherBanner warning={warning} />
+    <TeacherBanner name={teacherName} />
     <Link className="link teacher-back" href="/teacher">← Back to my classes</Link>
     <div className="teacher-heading">
       <div><p className="teacher-eyebrow">{course.code}</p><h1>{course.title}</h1>
@@ -94,8 +117,9 @@ export default function TeacherClass({ classId }: { classId: number }) {
             <option value="">Select a student</option>{available.map(s => <option key={s.id} value={s.id}>{s.first_name} {s.last_name} — {s.student_number}</option>)}
           </select>
           {error && <p className="teacher-field-error" id="student-add-error" role="alert">{error}</p>}
-          <div className="teacher-actions"><button className="btn" type="submit">Add to class</button><button className="btn-secondary" type="button" onClick={closeAddForm}>Cancel</button></div>
-        </> : <><p>All sample students are already enrolled.</p><button className="btn-secondary" type="button" onClick={closeAddForm}>Close</button></>}
+          <div className="teacher-actions"><button className="btn" type="submit" disabled={addPending} aria-busy={addPending}>{addPending ? "Adding…" : "Add to class"}</button>
+            <button className="btn-secondary" type="button" onClick={closeAddForm}>Cancel</button></div>
+        </> : <><p>Every student is already enrolled in this class.</p><button className="btn-secondary" type="button" onClick={closeAddForm}>Close</button></>}
       </form>}
       <div className="teacher-roster-search"><label className="label" htmlFor="student-search">Search students</label>
         <input className="input" type="search" id="student-search" placeholder="Name, student ID, or email" value={query} onChange={e => setQuery(e.target.value)} />
@@ -104,14 +128,14 @@ export default function TeacherClass({ classId }: { classId: number }) {
         <table className="table teacher-table">
           <caption className="teacher-sr-only">Students and grades for {course.code}</caption>
           <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Grade</th><th scope="col">Last saved</th></tr></thead>
-          <tbody>{rows.map(({ enrollment, student }) => <tr key={enrollment.id}>
-            <th scope="row"><span className="teacher-student-name">{student.first_name} {student.last_name}</span><span className="teacher-student-email">{student.email}</span></th>
-            <td>{student.student_number}</td>
-            <td><GradeEditor key={`${enrollment.id}:${enrollment.grade}:${enrollment.grade_updated_at}`} enrollment={enrollment}
-              studentName={`${student.first_name} ${student.last_name}`} onSaved={setMessage} /></td>
-            <td className="teacher-last-saved">{enrollment.grade_updated_at
-              ? new Date(enrollment.grade_updated_at).toLocaleString()
-              : enrollment.grade === null ? "Not graded" : "Sample grade"}</td>
+          <tbody>{rows.map(entry => <tr key={entry.enrollment_id}>
+            <th scope="row"><span className="teacher-student-name">{entry.first_name} {entry.last_name}</span><span className="teacher-student-email">{entry.email}</span></th>
+            <td>{entry.student_number}</td>
+            <td><GradeEditor key={`${entry.enrollment_id}:${entry.grade}:${entry.grade_updated_at}`} entry={entry}
+              studentName={`${entry.first_name} ${entry.last_name}`} onSaved={gradeSaved} /></td>
+            <td className="teacher-last-saved">{entry.grade_updated_at
+              ? new Date(entry.grade_updated_at).toLocaleString()
+              : entry.grade === null ? "Not graded" : "Before change tracking"}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -122,4 +146,11 @@ export default function TeacherClass({ classId }: { classId: number }) {
       <p className="teacher-table-count">Showing {rows.length} of {roster.length} students</p>
     </section>
   </div>;
+}
+
+export default function TeacherClass({ classId }: { classId: number }) {
+  const { user, error, retry } = useCurrentUser("teacher");
+  if (error) return <div className="teacher-workspace"><TeacherBanner /><TeacherLoadError message={error} onRetry={retry} /></div>;
+  if (!user) return <TeacherLoading />;
+  return <ClassView classId={classId} teacherName={`${user.first_name} ${user.last_name}`.trim()} />;
 }
