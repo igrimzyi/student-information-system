@@ -1,5 +1,7 @@
 # Step 2: Teacher Frontend
 
+> **Update:** this page is now connected to the real API and MySQL (see the API section of the README). The preview-only behavior described below (fixed sample data, preview links, the browser-tab store) has been removed.
+
 ## How to Open
 
 If the original project already runs, you do not need to reinstall dependencies. Merge the new files from this step into the existing project, and replace the modified auth-form.tsx and globals.css.

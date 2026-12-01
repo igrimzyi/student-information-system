@@ -1,20 +1,31 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { readAuthValues, validateAuth, type AuthErrors, type AuthMode, type Role } from "@/lib/auth-validation";
+import { authPayload, readAuthValues, validateAuth, type AuthErrors, type AuthMode, type Role } from "@/lib/auth-validation";
+import { api, ApiError, homeFor } from "@/lib/client-api";
+import type { CurrentUser } from "@/lib/user";
+import wordmark from "../../public/brand/csusb-wordmark.png";
 
 export default function AuthForm({ mode }: { mode: AuthMode }) {
   const isRegister = mode === "register";
+  const router = useRouter();
   const [role, setRole] = useState<Role>("student");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<AuthErrors>({});
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = readAuthValues(event.currentTarget);
+    if (pending) return;
+    const form = event.currentTarget;
+    const values = readAuthValues(form);
     const nextErrors = validateAuth(mode, values);
     setErrors(nextErrors);
     setMessage("");
@@ -26,17 +37,32 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       return;
     }
 
-    // BACKEND HANDOFF: replace this preview message with a request using
-    // authPayload(mode, values). See AUTH_FRONTEND.md for the proposed contract.
-    // Do not store passwords in localStorage or simulate a successful login.
-    setMessage(isRegister
-      ? "Form checks passed. This preview has not created an account."
-      : "Form checks passed. This preview has not checked your credentials or signed you in.");
+    setPending(true);
+    try {
+      if (isRegister) {
+        const { message } = await api<{ message: string }>("/api/auth/register", { method: "POST", body: authPayload(mode, values) });
+        form.reset();
+        setRole("student");
+        setFailed(false);
+        setRegistered(true);
+        setMessage(`${message}. You can log in now.`);
+      } else {
+        const user = await api<Pick<CurrentUser, "role">>("/api/auth/login", { method: "POST", body: authPayload(mode, values) });
+        // Go where the server says this account belongs, not where the radio button says.
+        router.replace(homeFor(user.role));
+        return; // keep the button disabled while the next page loads
+      }
+    } catch (err) {
+      setFailed(true);
+      setMessage(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+    }
+    setPending(false);
   }
 
   function clearFeedback(event: FormEvent<HTMLFormElement>) {
     const target = event.target as HTMLInputElement;
     setMessage("");
+    setRegistered(false);
     setErrors((current) => ({
       ...current,
       [target.name]: undefined,
@@ -52,29 +78,14 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
 
   return (
     <div className="auth-shell">
-      <aside className="auth-intro" aria-label="About the student information system">
-        <p className="auth-eyebrow">CSUSB · STUDENT INFORMATION SYSTEM</p>
-        <h2>Your campus. <br />One place.</h2>
-        <p className="auth-introText">Stay connected to your classes and academic progress.</p>
-        <div className="auth-feature">
-          <span className="auth-featureNumber" aria-hidden="true">01</span>
-          <div><h3>For students</h3><p>Find your enrolled classes and check your grades.</p></div>
-        </div>
-        <div className="auth-feature">
-          <span className="auth-featureNumber" aria-hidden="true">02</span>
-          <div><h3>For teachers</h3><p>Manage your classes, student rosters, and grades.</p></div>
-        </div>
-        <p className="auth-introFooter">Go Yotes!</p>
-      </aside>
-
       <section className="auth-formPanel" aria-labelledby="auth-title">
+        <Image className="auth-logo" src={wordmark} alt="CSUSB" priority />
         <nav className="auth-tabs" aria-label="Account access">
           <Link href="/login" aria-current={!isRegister ? "page" : undefined}>Log in</Link>
           <Link href="/register" aria-current={isRegister ? "page" : undefined}>Register</Link>
         </nav>
         <h1 id="auth-title" className="page-title">{isRegister ? "Create your account" : "Welcome back"}</h1>
         <p className="auth-subtitle">{isRegister ? "Choose your role and enter your details." : "Choose your role to get started."}</p>
-        <p className="auth-preview"><strong>Preview only.</strong> Account creation and sign-in are not connected yet.</p>
 
         <form ref={formRef} onSubmit={submit} onInput={clearFeedback} noValidate>
           <fieldset className="auth-roleGroup">
@@ -146,19 +157,17 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
           </div>}
 
           {Object.values(errors).some(Boolean) && <p role="alert" className="auth-errorSummary">Please check the highlighted fields.</p>}
-          <div role="status" aria-live="polite" aria-atomic="true">
-            {message && <p className="auth-feedback">{message}</p>}
+          <div role={failed ? "alert" : "status"} aria-live={failed ? "assertive" : "polite"} aria-atomic="true">
+            {message && <p className={failed ? "auth-errorSummary" : "auth-feedback"}>{message}</p>}
           </div>
-          <button className={`btn auth-submit`} type="submit">{isRegister ? "Create account" : "Log in"}</button>
+          {registered && <Link className="btn auth-submit" href="/login">Go to log in</Link>}
+          {!registered && <button className="btn auth-submit" type="submit" disabled={pending} aria-busy={pending}>
+            {pending ? (isRegister ? "Creating account…" : "Logging in…") : (isRegister ? "Create account" : "Log in")}
+          </button>}
           <p className="auth-switchPage">
             {isRegister ? "Already have an account? " : "New to the system? "}
             <Link className="link" href={isRegister ? "/login" : "/register"}>{isRegister ? "Log in" : "Create an account"}</Link>
           </p>
-          {!isRegister && <p className="auth-switchPage">
-            <Link className="link" href={role === "teacher" ? "/teacher" : "/student"}>
-              {role === "teacher" ? "Open teacher preview" : "Open student preview"}
-            </Link>
-          </p>}
         </form>
       </section>
     </div>

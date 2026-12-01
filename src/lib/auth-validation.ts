@@ -57,7 +57,7 @@ export function validateAuth(mode: AuthMode, values: AuthValues): AuthErrors {
   return errors;
 }
 
-// Proposed request body for the backend team. Never send confirm_password.
+// Request body for POST /api/auth/login or /api/auth/register. Never send confirm_password.
 export function authPayload(mode: AuthMode, values: AuthValues) {
   const login = { role: values.role, email: values.email.trim(), password: values.password };
   if (mode === "login") return login;

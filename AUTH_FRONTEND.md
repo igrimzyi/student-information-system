@@ -1,5 +1,7 @@
 # Step 1: Login and Registration Frontend
 
+> **Update:** this page is now connected to the real API and MySQL (see the API section of the README). The preview-only behavior described below (fixed sample data, preview links, the browser-tab store) has been removed.
+
 ## How to Run
 
 Open the project root (the folder containing package.json) in VS Code, then open a Terminal:

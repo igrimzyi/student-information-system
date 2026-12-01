@@ -1,5 +1,7 @@
 # Step 3: Student Frontend
 
+> **Update:** this page is now connected to the real API and MySQL (see the API section of the README). The preview-only behavior described below (fixed sample data, preview links, the browser-tab store) has been removed.
+
 ## How to Open
 
 If the existing project already runs, merge the src folder from this step into it and replace files with the same name. Dependencies have not changed, so there is no need to reinstall.
